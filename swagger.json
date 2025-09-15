@@ -1,0 +1,259 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Final Project Backend API",
+    "version": "1.0.0",
+  "description": "API para gerenciamento de quizzes, professores e alunos.\n\n**Autenticação JWT:**\n- Faça login em `/login` para obter o token.\n- Clique no botão 'Authorize' no topo do Swagger e cole o token JWT como `Bearer <token>`.\n- Todas as rotas protegidas usarão o token automaticamente.\n- O admin é autenticado via variáveis de ambiente.\n\n**Pontuação:**\n- A pontuação de cada pergunta correta é igual ao total de pontos do quiz dividido pelo número de perguntas.\n- O campo `pontuacaoTotal` do quiz define o total de pontos possíveis."
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    { "bearerAuth": [] }
+  ],
+  "paths": {
+  "/login": {
+      "post": {
+        "summary": "Autentica usuário e retorna um token JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string", "example": "admin@email.com" },
+                  "senha": { "type": "string", "example": "admin123" }
+                },
+                "required": ["email", "senha"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token JWT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": { "type": "string" },
+                    "perfil": { "type": "string" }
+                  }
+                },
+                "example": {
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                  "perfil": "admin"
+                }
+              }
+            }
+          },
+          "401": { "description": "Credenciais inválidas" }
+        }
+      }
+    },
+    "/usuarios": {
+      "post": {
+        "summary": "Cria um usuário (aluno ou professor)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string", "example": "Usuário Exemplo" },
+                  "email": { "type": "string", "example": "user@email.com" },
+                  "senha": { "type": "string", "example": "Senha123!" },
+                  "role": { "type": "string", "enum": ["aluno", "professor"], "example": "aluno" }
+                },
+                "required": ["nome", "email", "senha", "role"]
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Usuário criado" } }
+      },
+      "get": {
+        "summary": "Lista todos os usuários (apenas admin)",
+        "responses": { "200": { "description": "Lista de usuários" } }
+      }
+    },
+    "/quiz": {
+      "post": {
+        "summary": "Cria um quiz (apenas professor)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "titulo": { "type": "string" },
+                  "dificuldade": { "type": "string", "enum": ["facil", "medio", "dificil"] },
+                  "pontuacaoTotal": { "type": "integer" },
+                  "perguntas": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "enunciado": { "type": "string" },
+                        "respostas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "letra": { "type": "string" },
+                              "texto": { "type": "string" },
+                              "explicacao": { "type": "string" }
+                            },
+                            "required": ["letra", "texto"]
+                          }
+                        }
+                      },
+                      "required": ["enunciado", "respostas"]
+                    }
+                  }
+                },
+                "required": ["titulo", "perguntas"]
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Quiz criado" } }
+      },
+      "get": {
+        "summary": "Lista todos os quizzes",
+        "responses": { "200": { "description": "Lista de quizzes" } }
+      }
+    },
+    "/quiz/{quizId}": {
+      "put": {
+        "summary": "Edita quiz ou pergunta (apenas professor, via query param)",
+        "parameters": [
+          { "name": "quizId", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "titulo", "in": "query", "schema": { "type": "string" } },
+          { "name": "dificuldade", "in": "query", "schema": { "type": "string" } },
+          { "name": "pontuacaoTotal", "in": "query", "schema": { "type": "integer" } },
+          { "name": "perguntaId", "in": "query", "schema": { "type": "integer" } },
+          { "name": "enunciado", "in": "query", "schema": { "type": "string" } },
+          { "name": "respostas", "in": "query", "schema": { "type": "string" }, "description": "JSON string array de respostas" }
+        ],
+        "responses": { "200": { "description": "Quiz ou pergunta editada" }, "400": { "description": "Erro de validação" } }
+      },
+      "delete": {
+        "summary": "Exclui quiz ou pergunta (apenas professor, via query param)",
+        "parameters": [
+          { "name": "quizId", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "perguntaId", "in": "query", "schema": { "type": "integer" }, "description": "Se informado, exclui apenas a pergunta" }
+        ],
+        "responses": { "200": { "description": "Quiz ou pergunta excluída" }, "400": { "description": "Erro de validação" } }
+      }
+    },
+    "/alunos": {
+      "post": {
+        "summary": "Cria um aluno (público)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": { "type": "string", "example": "Aluno Exemplo" },
+                  "email": { "type": "string", "example": "aluno@email.com" },
+                  "senha": { "type": "string", "example": "aluno123" }
+                },
+                "required": ["nome", "email", "senha"]
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Aluno criado" } }
+      },
+      "get": {
+        "summary": "Lista todos os alunos",
+        "responses": { "200": { "description": "Lista de alunos" } }
+      }
+    },
+    "/quizzes": {
+      "get": {
+        "summary": "Lista todos os quizzes disponíveis",
+        "responses": { "200": { "description": "Lista de quizzes" } }
+      }
+    },
+    "/alunos/{alunoId}/responder": {
+      "post": {
+        "summary": "Responde uma pergunta de um quiz",
+        "parameters": [
+          { "name": "alunoId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quizId": { "type": "integer" },
+                  "perguntaId": { "type": "integer" },
+                  "letraResposta": { "type": "string" }
+                },
+                "required": ["quizId", "perguntaId", "letraResposta"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Resultado da resposta" } }
+      }
+    },
+    "/alunos/{alunoId}/quizzes-respondidos": {
+      "get": {
+        "summary": "Lista quizzes respondidos pelo aluno",
+        "parameters": [
+          { "name": "alunoId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "Lista de quizzes respondidos" } }
+      }
+    },
+    "/alunos/{alunoId}/quizzes-salvos": {
+      "get": {
+        "summary": "Lista quizzes salvos pelo aluno",
+        "parameters": [
+          { "name": "alunoId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "Lista de quizzes salvos" } }
+      }
+    },
+    "/alunos/{alunoId}/salvar-quiz": {
+      "post": {
+        "summary": "Salva um quiz para o aluno",
+        "parameters": [
+          { "name": "alunoId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quizId": { "type": "integer" }
+                },
+                "required": ["quizId"]
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Quiz salvo" } }
+      }
+    }
+  }
+}
